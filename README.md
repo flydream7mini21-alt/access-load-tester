@@ -1,3 +1,6 @@
+#　公開先URL
+https://access-practice-go-cheer-spike-benchmark.onrender.com
+
 # 応援ランキング・負荷テスト
 
 Go / Gin と PostgreSQL を使った応援ランキング API と負荷テスト用ダッシュボードです。Redis は任意のランキングキャッシュとして利用します。Redis が未設定または利用できない場合も、PostgreSQL だけで動作します。
