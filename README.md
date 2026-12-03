@@ -1,8 +1,28 @@
 # 応援ランキング・負荷テスト
 
-Go / Gin、PostgreSQL、Redis を使った応援ランキング API と負荷テスト用ダッシュボードです。`optimized` と `naive` の2モードを別ポートで起動し、応援数の書き込みやランキング表示を比較できます。
+Go / Gin、PostgreSQL、Redis（Render Key Value）を使った応援ランキング API と負荷テスト用ダッシュボードです。ローカルでは Docker Compose、外部公開では Render Blueprint を使って起動できます。
 
-## 起動
+## Render で公開する
+
+リポジトリ直下の `render.yaml` が Web Service、PostgreSQL、Key Value の設定をまとめて管理します。
+
+1. この GitHub リポジトリを Render から見られるように接続します。
+2. Render Dashboard で **New + → Blueprint** を選び、このリポジトリを指定します。
+3. Blueprint の内容を確認して **Apply** を選びます。Render が Docker イメージをビルドし、Web Service とデータサービスを作成します。
+4. Web Service の **Events** と **Logs** でデプロイ完了を確認します。
+5. サービスの `https://<service-name>.onrender.com` URL を開き、ダッシュボードが表示されることを確認します。
+
+Blueprint は `DATABASE_URL` と `REDIS_URL` をデータサービスの内部接続 URL から自動設定します。アプリは Render が指定する `PORT` で待ち受け、`/api/health` をヘルスチェックに使います。HTML は Go サーバーから配信するため、追加の Static Site は不要です。
+
+初期設定は無料プランです。無料 Web Service は一定時間アクセスがないとスリープし、次のアクセス時に起動待ちが発生します。無料 PostgreSQL は作成から30日で期限切れとなり、無料 Key Value は再起動時にキャッシュ内容が消える場合があります。継続運用やデータ保持が必要な場合は、Render Dashboard または `render.yaml` で各サービスを有料プランに変更してください。プランの最新条件は [Render の無料プラン説明](https://render.com/docs/free) を確認してください。
+
+### Render での更新
+
+変更を GitHub の接続ブランチに push すると、Render が自動で再デプロイします。Blueprint のサービス構成を変更した場合は Render Dashboard の Blueprint から同期してください。
+
+## ローカルで起動する
+
+Docker Desktop を起動した状態で、リポジトリのルートから実行します。
 
 ```bash
 docker compose up --build -d
@@ -13,9 +33,21 @@ docker compose up --build -d
 | optimized | http://localhost:8080/ |
 | naive | http://localhost:8081/ |
 
-どちらのモードでも以下の画面を使えます。
+停止する場合:
 
-- `/` ダッシュボード、ランキング表示、負荷テスト、測定履歴
+```bash
+docker compose down
+```
+
+DB と Redis のデータも削除する場合:
+
+```bash
+docker compose down -v
+```
+
+## ページ
+
+- `/` ダッシュボード、ランキング、負荷テスト、計測履歴
 - `/talents` 応援対象一覧
 - `/talent?id=talent_a` 対象の詳細と応援ボタン
 - `/api-docs` API リファレンス
@@ -24,25 +56,23 @@ docker compose up --build -d
 
 | メソッド | パス | 内容 |
 | --- | --- | --- |
-| GET | `/api/health` | 稼働状態、モード、サーバー時刻 |
-| GET | `/api/talents` | 対象一覧と現在の応援数 |
+| GET | `/api/health` | 稼働確認、実行モード、サーバー時刻 |
+| GET | `/api/talents` | 対象一覧と応援数 |
 | GET | `/api/talents/{target_id}` | 対象の詳細 |
 | POST | `/cheer/{target_id}` | 対象に応援を1件追加 |
 | GET | `/ranking` | 応援数ランキング |
 
-有効な対象 ID は `talent_a`、`talent_b`、`talent_c` です。未知の ID は 404 を返します。応援の POST は成功時 202 を返します。
+有効な対象 ID は `talent_a`、`talent_b`、`talent_c` です。不明な ID は 404 を返します。
 
 ```bash
-curl http://localhost:8080/api/health
-curl http://localhost:8080/api/talents
-curl -X POST http://localhost:8080/cheer/talent_a
-curl http://localhost:8080/ranking
+curl https://<service-name>.onrender.com/api/health
+curl https://<service-name>.onrender.com/api/talents
+curl -X POST https://<service-name>.onrender.com/cheer/talent_a
+curl https://<service-name>.onrender.com/ranking
 ```
 
-## 停止
+## Render の参考資料
 
-```bash
-docker compose down
-```
-
-データボリュームも削除する場合は `docker compose down -v` を使います。
+- [Blueprints](https://render.com/docs/infrastructure-as-code)
+- [Docker Web Services](https://render.com/docs/docker)
+- [無料プランの制限](https://render.com/docs/free)

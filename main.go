@@ -60,16 +60,16 @@ type PostgresStore struct {
 }
 
 func NewPostgresStore() (*PostgresStore, error) {
-	host := getEnv("DB_HOST", "localhost")
-	port := getEnv("DB_PORT", "5432")
-	user := getEnv("DB_USER", "cheer_user")
-	password := getEnv("DB_PASSWORD", "cheer_pass")
-	dbName := getEnv("DB_NAME", "cheer_db")
-
-	dsn := fmt.Sprintf(
-		"host=%s port=%s user=%s password=%s dbname=%s sslmode=disable",
-		host, port, user, password, dbName,
-	)
+	dsn := os.Getenv("DATABASE_URL")
+	if dsn == "" {
+		host := getEnv("DB_HOST", "localhost")
+		port := getEnv("DB_PORT", "5432")
+		user := getEnv("DB_USER", "cheer_user")
+		password := getEnv("DB_PASSWORD", "cheer_pass")
+		dbName := getEnv("DB_NAME", "cheer_db")
+		sslMode := getEnv("DB_SSLMODE", "disable")
+		dsn = fmt.Sprintf("host=%s port=%s user=%s password=%s dbname=%s sslmode=%s", host, port, user, password, dbName, sslMode)
+	}
 
 	db, err := sql.Open("postgres", dsn)
 	if err != nil {
@@ -163,10 +163,16 @@ func (s *PostgresStore) GetRanking() ([]RankItem, error) {
 }
 
 func initRedisClient() (*redis.Client, error) {
-	addr := getEnv("REDIS_ADDR", "localhost:6379")
-	rdb := redis.NewClient(&redis.Options{
-		Addr: addr,
-	})
+	var rdb *redis.Client
+	if redisURL := os.Getenv("REDIS_URL"); redisURL != "" {
+		options, err := redis.ParseURL(redisURL)
+		if err != nil {
+			return nil, fmt.Errorf("REDIS_URL が不正です: %w", err)
+		}
+		rdb = redis.NewClient(options)
+	} else {
+		rdb = redis.NewClient(&redis.Options{Addr: getEnv("REDIS_ADDR", "localhost:6379")})
+	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
