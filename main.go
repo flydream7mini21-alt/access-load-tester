@@ -166,34 +166,32 @@ func (s *PostgresStore) GetRanking() ([]RankItem, error) {
 }
 
 func initRedisClient() (*redis.Client, error) {
+	redisURL := os.Getenv("REDIS_URL")
+	redisAddr := os.Getenv("REDIS_ADDR")
+	if redisURL == "" && redisAddr == "" {
+		log.Println("Redis is not configured; continuing without ranking cache")
+		return nil, nil
+	}
+
 	var rdb *redis.Client
-	if redisURL := os.Getenv("REDIS_URL"); redisURL != "" {
+	if redisURL != "" {
 		options, err := redis.ParseURL(redisURL)
 		if err != nil {
-			return nil, fmt.Errorf("REDIS_URL が不正です: %w", err)
+			log.Printf("Redis URL is invalid; continuing without cache: %v", err)
+			return nil, nil
 		}
 		rdb = redis.NewClient(options)
 	} else {
-		rdb = redis.NewClient(&redis.Options{Addr: getEnv("REDIS_ADDR", "localhost:6379")})
+		rdb = redis.NewClient(&redis.Options{Addr: redisAddr})
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-
-	var pingErr error
-	for i := 0; i < 15; i++ {
-		pingErr = rdb.Ping(ctx).Err()
-		if pingErr == nil {
-			break
-		}
-		log.Printf("Redis 接続待ち (%d/15): %v", i+1, pingErr)
-		time.Sleep(1 * time.Second)
-	}
-	if pingErr != nil {
+	if err := rdb.Ping(ctx).Err(); err != nil {
 		_ = rdb.Close()
-		return nil, pingErr
+		log.Printf("Redis is unavailable; continuing without cache: %v", err)
+		return nil, nil
 	}
-
 	return rdb, nil
 }
 
@@ -312,13 +310,15 @@ func main() {
 
 	rdb, err := initRedisClient()
 	if err != nil {
-		log.Fatalf("Redis 初期化失敗: %v", err)
+		log.Fatalf("Redis initialization failed: %v", err)
 	}
-	defer func() {
-		if closeErr := rdb.Close(); closeErr != nil {
-			log.Printf("Redis クローズエラー: %v", closeErr)
-		}
-	}()
+	if rdb != nil {
+		defer func() {
+			if closeErr := rdb.Close(); closeErr != nil {
+				log.Printf("Redis close error: %v", closeErr)
+			}
+		}()
+	}
 
 	gin.SetMode(gin.ReleaseMode)
 	r := gin.New()

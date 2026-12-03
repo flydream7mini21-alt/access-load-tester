@@ -11,18 +11,6 @@ services:
         fromDatabase:
           name: access-practice-cheer-db
           property: connectionString
-      - key: REDIS_URL
-        fromService:
-          name: access-practice-cheer-cache
-          type: keyvalue
-          property: connectionString
-
-  - type: keyvalue
-    name: access-practice-cheer-cache
-    plan: free
-    maxmemoryPolicy: allkeys-lru
-    ipAllowList: []
-
 databases:
   - name: access-practice-cheer-db
     plan: free
