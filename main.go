@@ -62,6 +62,9 @@ type PostgresStore struct {
 func NewPostgresStore() (*PostgresStore, error) {
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {
+		if os.Getenv("RENDER_SERVICE_ID") != "" {
+			return nil, fmt.Errorf("DATABASE_URL is not set; connect this Render service to PostgreSQL in render.yaml or set DATABASE_URL in the Render service environment")
+		}
 		host := getEnv("DB_HOST", "localhost")
 		port := getEnv("DB_PORT", "5432")
 		user := getEnv("DB_USER", "cheer_user")

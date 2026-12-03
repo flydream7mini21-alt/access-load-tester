@@ -14,6 +14,17 @@ Go / Gin、PostgreSQL、Redis（Render Key Value）を使った応援ランキ�
 
 Blueprint は `DATABASE_URL` と `REDIS_URL` をデータサービスの内部接続 URL から自動設定します。アプリは Render が指定する `PORT` で待ち受け、`/api/health` をヘルスチェックに使います。HTML は Go サーバーから配信するため、追加の Static Site は不要です。
 
+### PostgreSQL の `localhost:5432` 接続エラー
+
+ログに `dial tcp [::1]:5432: connect: connection refused` と表示された場合、アプリが Render の PostgreSQL URL を受け取れず、ローカル開発用の `localhost` に接続しています。
+
+1. Render Dashboard の **Blueprints** で、このリポジトリの Blueprint を開き、**Sync**（または **Apply**）して `render.yaml` の最新設定を反映します。通常の Web Service として作成した場合は、Blueprint として接続するか、次の手順で環境変数を設定します。
+2. Web Service の **Environment** に `DATABASE_URL` があることを確認します。値は PostgreSQL の **Internal Database URL** を使います。秘密情報を含む URL をログやリポジトリに貼らないでください。
+3. `REDIS_URL` も設定されていることを確認し、**Save, rebuild, and deploy** を選びます。
+4. デプロイログに PostgreSQL の接続待ちが出ず、`/api/health` が `{"status":"ok"...}` を返すことを確認します。
+
+Render 上で `DATABASE_URL` が未設定の場合、アプリは localhost へ接続せず、設定方法を示して起動を停止します。Blueprint から作成したサービスなら `fromDatabase` の参照が自動設定されます。
+
 初期設定は無料プランです。無料 Web Service は一定時間アクセスがないとスリープし、次のアクセス時に起動待ちが発生します。無料 PostgreSQL は作成から30日で期限切れとなり、無料 Key Value は再起動時にキャッシュ内容が消える場合があります。継続運用やデータ保持が必要な場合は、Render Dashboard または `render.yaml` で各サービスを有料プランに変更してください。プランの最新条件は [Render の無料プラン説明](https://render.com/docs/free) を確認してください。
 
 ### Render での更新
