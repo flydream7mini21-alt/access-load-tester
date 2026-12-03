@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>応援ランキング＆スパイク負荷ダッシュボード</title>
+  <title>応援ランキング・負荷テスト</title>
   <style>
     body {
       font-family: system-ui, -apple-system, sans-serif;
@@ -161,14 +161,14 @@
 <body>
   <div class="container">
     <div class="header-row">
-      <h1>応援ランキング＆負荷計測ダッシュボード</h1>
+      <h1>応援ランキング・負荷テスト</h1>
       <div>
         <span id="modeBadge" class="badge">MODE: -</span>
         <span id="originBadge" class="badge"></span>
       </div>
     </div>
 
-    <div class="grid">
+    <nav class="btn-row" style="margin-bottom:16px"><a href="/talents" style="color:#7dd3fc">対象一覧</a><a href="/api-docs" style="color:#7dd3fc">API ドキュメント</a></nav>`n    <div class="grid">
       <div class="card">
         <h2>リアルタイム計測</h2>
         <div class="btn-row">
@@ -763,4 +763,3 @@
   </script>
 </body>
 </html>
-<!-- docker compose up --build -d -->

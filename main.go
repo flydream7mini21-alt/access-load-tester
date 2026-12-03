@@ -33,6 +33,27 @@ type RankItem struct {
 	Score    int64  `json:"score"`
 }
 
+type Talent struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+}
+
+var talents = []Talent{
+	{ID: "talent_a", Name: "Talent A", Description: "応援を集める対象 A"},
+	{ID: "talent_b", Name: "Talent B", Description: "応援を集める対象 B"},
+	{ID: "talent_c", Name: "Talent C", Description: "応援を集める対象 C"},
+}
+
+func knownTalent(id string) bool {
+	for _, talent := range talents {
+		if talent.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
 // PostgreSQL を使った永続化ストア
 type PostgresStore struct {
 	db *sql.DB
@@ -306,6 +327,10 @@ func main() {
 	// 応援API
 	r.POST("/cheer/:target_id", func(c *gin.Context) {
 		targetID := c.Param("target_id")
+		if !knownTalent(targetID) {
+			c.JSON(http.StatusNotFound, gin.H{"status": "error", "error": "unknown target"})
+			return
+		}
 		if err := svc.Cheer(targetID); err != nil {
 			c.JSON(http.StatusInternalServerError, gin.H{
 				"status": "error",
@@ -320,10 +345,58 @@ func main() {
 		})
 	})
 
+	r.GET("/api/health", func(c *gin.Context) {
+		c.JSON(http.StatusOK, gin.H{"status": "ok", "mode": mode, "time": time.Now().UTC()})
+	})
+	r.GET("/api/talents", func(c *gin.Context) {
+		ranking, err := svc.GetRanking(c.Request.Context())
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		scores := make(map[string]int64, len(ranking))
+		for _, item := range ranking {
+			scores[item.TargetID] = item.Score
+		}
+		result := make([]gin.H, 0, len(talents))
+		for _, talent := range talents {
+			result = append(result, gin.H{"id": talent.ID, "name": talent.Name, "description": talent.Description, "score": scores[talent.ID]})
+		}
+		c.JSON(http.StatusOK, gin.H{"talents": result})
+	})
+	r.GET("/api/talents/:target_id", func(c *gin.Context) {
+		id := c.Param("target_id")
+		if !knownTalent(id) {
+			c.JSON(http.StatusNotFound, gin.H{"error": "unknown target"})
+			return
+		}
+		ranking, err := svc.GetRanking(c.Request.Context())
+		if err != nil {
+			c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			return
+		}
+		var score int64
+		for _, item := range ranking {
+			if item.TargetID == id {
+				score = item.Score
+				break
+			}
+		}
+		for _, talent := range talents {
+			if talent.ID == id {
+				c.JSON(http.StatusOK, gin.H{"talent": talent, "score": score, "mode": mode})
+				return
+			}
+		}
+	})
+
 	// ダッシュボード画面（html/index.html）を配信
 	r.GET("/", func(c *gin.Context) {
 		c.File("html/index.html")
 	})
+	r.GET("/talents", func(c *gin.Context) { c.File("html/talents.html") })
+	r.GET("/talent", func(c *gin.Context) { c.File("html/talent.html") })
+	r.GET("/api-docs", func(c *gin.Context) { c.File("html/api-docs.html") })
 
 	// ランキングAPI
 	r.GET("/ranking", func(c *gin.Context) {
